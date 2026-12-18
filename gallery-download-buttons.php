@@ -1,141 +1,136 @@
 <?php
 /**
-* Plugin Name: Gallery Download Buttons
-* Description: Adiciona um botão de download à lightbox do Spectra e sobreposições de download nas imagens de galerias.
-* Version:     1.0
-* Author: Sergio Alexandre de Carvalho
-*/
+ * Plugin Name:       Gallery Download Buttons
+ * Plugin URI:        https://github.com/salexcarvalho/Gallery-Download-Buttons
+ * Description:       Adds a download button to the Spectra lightbox and download overlays to the images of WordPress gallery blocks.
+ * Version:           1.0
+ * Requires at least: 5.0
+ * Requires PHP:      7.2
+ * Author:            Sergio Alexandre de Carvalho
+ * Author URI:        https://github.com/salexcarvalho
+ * License:           GPLv2 or later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       gallery-download-buttons
+ *
+ * @package Gallery_Download_Buttons
+ */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/* Insere um botão de download na lightbox do Spectra Swiper para a imagem do slide ativo. */
-function add_download_button_to_spectra_swiper_lightbox() {
-	?>
-	<script>
-		document.addEventListener('DOMContentLoaded', function () {
-			const selectors = '.spectra-image-gallery__control-lightbox, .spectra-image-gallery__control-lightbox--main';
-			const swiperContainers = document.querySelectorAll(selectors);
+define( 'GALLERY_DOWNLOAD_BUTTONS_VERSION', '1.0' );
 
-			if (swiperContainers.length === 0) {
-				console.warn('Swiper container(s) não encontrados para os seletores:', selectors);
+/**
+ * Estilos dos botões de download (lightbox do Spectra e overlay das galerias).
+ *
+ * @return string
+ */
+function gallery_download_buttons_css() {
+	return <<<'CSS'
+.download-button{display:block;margin:10px auto 0;padding:10px 15px;background-color:#0073aa;color:#fff;text-align:center;text-decoration:none;border-radius:5px;font-size:16px;z-index:1000;width:max-content}
+.download-button:hover{background-color:#005a87;color:#fff}
+.download-button span{display:flex;align-items:center;justify-content:center;gap:5px}
+.gallery-overlay{position:absolute;bottom:10px;left:10px;padding:5px 10px;background-color:#0073aa;color:#fff;border-radius:5px;font-size:14px;z-index:10}
+.gallery-overlay a{display:flex;align-items:center;gap:5px;color:#fff;text-decoration:none;font-family:Arial,sans-serif;font-weight:bold;transition:background-color .3s ease}
+.gallery-overlay a:hover{background-color:#005a87}
+CSS;
+}
+
+/**
+ * Script que cria o botão na lightbox do Spectra e o overlay nas galerias.
+ *
+ * @return string
+ */
+function gallery_download_buttons_js() {
+	return <<<'JS'
+document.addEventListener('DOMContentLoaded', function () {
+	var label = (window.galleryDownloadButtons && window.galleryDownloadButtons.label) || 'Download';
+	var svgNs = 'http://www.w3.org/2000/svg';
+
+	function buildIcon() {
+		var svg = document.createElementNS(svgNs, 'svg');
+		svg.setAttribute('width', '16');
+		svg.setAttribute('height', '16');
+		svg.setAttribute('fill', 'currentColor');
+		svg.setAttribute('viewBox', '0 0 16 16');
+		[
+			'M.5 9.9v4.6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.9a.5.5 0 0 1 1 0v4.6A2 2 0 0 1 13.5 16h-12a2 2 0 0 1-2-2V9.9a.5.5 0 0 1 1 0z',
+			'M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 1 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z'
+		].forEach(function (d) {
+			var path = document.createElementNS(svgNs, 'path');
+			path.setAttribute('d', d);
+			svg.appendChild(path);
+		});
+		return svg;
+	}
+
+	/* Botão de download na lightbox do Spectra Swiper, para a imagem do slide ativo. */
+	var selectors = '.spectra-image-gallery__control-lightbox, .spectra-image-gallery__control-lightbox--main';
+	document.querySelectorAll(selectors).forEach(function (swiperContainer) {
+		var observer = new MutationObserver(function () {
+			var activeSlide = swiperContainer.querySelector('.swiper-slide-active');
+			if (!activeSlide || activeSlide.querySelector('.download-button')) {
 				return;
 			}
-
-			swiperContainers.forEach(function(swiperContainer) {
-				const observer = new MutationObserver(() => {
-					const activeSlide = swiperContainer.querySelector('.swiper-slide-active');
-					if (activeSlide) {
-						const existingButton = activeSlide.querySelector('.download-button');
-						if (!existingButton) {
-							const img = activeSlide.querySelector('img');
-							let imgUrl = null;
-
-							if (img) {
-								imgUrl = img.src || img.getAttribute('data-src');
-							}
-
-							if (imgUrl) {
-								const downloadButton = document.createElement('a');
-								downloadButton.href = imgUrl;
-								downloadButton.download = '';
-								downloadButton.className = 'download-button';
-								downloadButton.innerHTML = `
-									<span style="display: flex; align-items: center; justify-content: center; gap: 5px;">
-										<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-											<path d="M.5 9.9v4.6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.9a.5.5 0 0 1 1 0v4.6A2 2 0 0 1 13.5 16h-12a2 2 0 0 1-2-2V9.9a.5.5 0 0 1 1 0z"/>
-											<path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 1 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/>
-										</svg>
-										Baixar
-									</span>
-								`;
-
-								downloadButton.style.display = 'block';
-								downloadButton.style.margin = '10px auto 0';
-								downloadButton.style.padding = '10px 15px';
-								downloadButton.style.backgroundColor = '#0073aa';
-								downloadButton.style.color = '#fff';
-								downloadButton.style.textAlign = 'center';
-								downloadButton.style.textDecoration = 'none';
-								downloadButton.style.borderRadius = '5px';
-								downloadButton.style.fontSize = '16px';
-								downloadButton.style.zIndex = '1000';
-								downloadButton.style.width = 'max-content';
-
-								downloadButton.addEventListener('mouseover', function () {
-									this.style.backgroundColor = '#005a87';
-								});
-								downloadButton.addEventListener('mouseout', function () {
-									this.style.backgroundColor = '#0073aa';
-								});
-
-								img.insertAdjacentElement('afterend', downloadButton);
-							}
-						}
-					}
-				});
-				observer.observe(swiperContainer, { childList: true, subtree: true });
-			});
-		});
-	</script>
-	<?php
-}
-add_action('wp_footer', 'add_download_button_to_spectra_swiper_lightbox');
-
-/* Adiciona um overlay com botão de download às imagens de galerias do bloco WordPress. */
-function add_overlay_to_gallery_images() {
-	?>
-	<script>
-		document.addEventListener('DOMContentLoaded', function () {
-			const galleryImages = document.querySelectorAll('.wp-block-gallery img');
-
-			if (galleryImages.length === 0) {
-				console.warn('Nenhuma imagem encontrada na galeria.');
+			var img = activeSlide.querySelector('img');
+			var imgUrl = img ? (img.src || img.getAttribute('data-src')) : null;
+			if (!imgUrl) {
 				return;
 			}
-
-			galleryImages.forEach(img => {
-				const overlay = document.createElement('div');
-				overlay.className = 'gallery-overlay';
-				overlay.style.position = 'absolute';
-				overlay.style.bottom = '10px';
-				overlay.style.left = '10px';
-				overlay.style.padding = '5px 10px';
-				overlay.style.backgroundColor = '#0073aa';
-				overlay.style.color = '#fff';
-				overlay.style.borderRadius = '5px';
-				overlay.style.fontSize = '14px';
-				overlay.style.zIndex = '10';
-
-				overlay.innerHTML = `
-					<a href="${img.src}" download style="color: white; text-decoration: none; display: flex; align-items: center; gap: 5px;">
-						<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-							<path d="M.5 9.9v4.6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.9a.5.5 0 0 1 1 0v4.6A2 2 0 0 1 13.5 16h-12a2 2 0 0 1-2-2V9.9a.5.5 0 0 1 1 0z"/>
-							<path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 1 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/>
-						</svg>
-						Baixar
-					</a>
-				`;
-
-				const parent = img.parentElement;
-				if (window.getComputedStyle(parent).position === 'static') {
-					parent.style.position = 'relative';
-				}
-				parent.appendChild(overlay);
-			});
+			var link = document.createElement('a');
+			link.href = imgUrl;
+			link.download = '';
+			link.className = 'download-button';
+			var wrap = document.createElement('span');
+			wrap.appendChild(buildIcon());
+			wrap.appendChild(document.createTextNode(label));
+			link.appendChild(wrap);
+			img.insertAdjacentElement('afterend', link);
 		});
-	</script>
-	<style>
-		.gallery-overlay a {
-			font-family: Arial, sans-serif;
-			font-weight: bold;
-			transition: background-color 0.3s ease;
+		observer.observe(swiperContainer, { childList: true, subtree: true });
+	});
+
+	/* Overlay com botão de download nas imagens das galerias de bloco do WordPress. */
+	document.querySelectorAll('.wp-block-gallery img').forEach(function (img) {
+		var overlay = document.createElement('div');
+		overlay.className = 'gallery-overlay';
+		var link = document.createElement('a');
+		link.href = img.src;
+		link.setAttribute('download', '');
+		link.appendChild(buildIcon());
+		link.appendChild(document.createTextNode(label));
+		overlay.appendChild(link);
+
+		var parent = img.parentElement;
+		if (window.getComputedStyle(parent).position === 'static') {
+			parent.style.position = 'relative';
 		}
-		.gallery-overlay a:hover {
-			background-color: #005a87;
-		}
-	</style>
-	<?php
+		parent.appendChild(overlay);
+	});
+});
+JS;
 }
-add_action('wp_footer', 'add_overlay_to_gallery_images');
+
+/**
+ * Enfileira estilo e script (inline) no frontend.
+ */
+function gallery_download_buttons_enqueue() {
+	if ( is_admin() ) {
+		return;
+	}
+
+	wp_register_style( 'gallery-download-buttons', false, array(), GALLERY_DOWNLOAD_BUTTONS_VERSION );
+	wp_enqueue_style( 'gallery-download-buttons' );
+	wp_add_inline_style( 'gallery-download-buttons', gallery_download_buttons_css() );
+
+	wp_register_script( 'gallery-download-buttons', false, array(), GALLERY_DOWNLOAD_BUTTONS_VERSION, true );
+	wp_enqueue_script( 'gallery-download-buttons' );
+	wp_add_inline_script(
+		'gallery-download-buttons',
+		'window.galleryDownloadButtons = ' . wp_json_encode( array( 'label' => __( 'Baixar', 'gallery-download-buttons' ) ) ) . ';',
+		'before'
+	);
+	wp_add_inline_script( 'gallery-download-buttons', gallery_download_buttons_js() );
+}
+add_action( 'wp_enqueue_scripts', 'gallery_download_buttons_enqueue' );
